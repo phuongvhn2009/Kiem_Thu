@@ -2,15 +2,15 @@ using NUnit.Framework;
 using NUnit.Framework.Interfaces;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
-using OpenQA.Selenium.Support.UI;
+using SauceDemo.Tests.Pages;
 
-namespace SauceDemo.Tests;
+namespace SauceDemo.Tests.Tests;
 
 [TestFixture]
-public class DynamicLoadingTests
+public class InventoryTests
 {
     private IWebDriver driver = null!;
-    private WebDriverWait wait = null!;
+    private LoginPage loginPage = null!;
 
     [SetUp]
     public void SetUp()
@@ -28,7 +28,8 @@ public class DynamicLoadingTests
         options.AddUserProfilePreference("profile.password_manager_leak_detection", false);
 
         driver = new ChromeDriver(options);
-        wait = new WebDriverWait(driver, TimeSpan.FromSeconds(15));
+        loginPage = new LoginPage(driver);
+        loginPage.MoTrang("https://www.saucedemo.com/");
     }
 
     [TearDown]
@@ -56,28 +57,35 @@ public class DynamicLoadingTests
         }
     }
 
-    [Test, Explicit("Co y khong cho de chung minh loi NoSuchElementException (Lab 3 Phan A)")]
-    public void DynamicLoading_KhongCho_BiLoiNoSuchElementException()
+    [Test]
+    public void TrangSanPham_HienThiDu6SanPhamCoTenVaGia()
     {
-        driver.Navigate().GoToUrl("https://the-internet.herokuapp.com/dynamic_loading/2");
-        driver.FindElement(By.CssSelector("#start button")).Click();
+        var inventoryPage = loginPage.DangNhap("standard_user", "secret_sauce");
 
-        var text = driver.FindElement(By.Id("finish")).Text;
-        Assert.That(text, Is.EqualTo("Hello World!"));
+        Assert.That(inventoryPage.DaHienThi(), Is.True);
+        Assert.That(inventoryPage.Url, Does.EndWith("/inventory.html"));
+
+        var danhSach = inventoryPage.LayDanhSachSanPham();
+        Assert.That(danhSach, Has.Count.EqualTo(6));
+
+        foreach (var sp in danhSach)
+        {
+            TestContext.Out.WriteLine($"{sp.Ten}: {sp.Gia}");
+            Assert.That(sp.Ten, Is.Not.Empty);
+            Assert.That(sp.Gia, Does.StartWith("$"));
+        }
+
+        Assert.That(danhSach.Select(p => p.Ten), Does.Contain("Sauce Labs Backpack"));
     }
 
     [Test]
-    public void DynamicLoading_CoExplicitWait_HienThiHelloWorld()
+    public void SapXepGiaTangDan_DanhSachGiaThucSuTangDan()
     {
-        driver.Navigate().GoToUrl("https://the-internet.herokuapp.com/dynamic_loading/2");
-        driver.FindElement(By.CssSelector("#start button")).Click();
+        var prices = loginPage.DangNhap("standard_user", "secret_sauce")
+            .SapXep("lohi")
+            .LayDanhSachGia();
 
-        var finish = wait.Until(d =>
-        {
-            var el = d.FindElement(By.Id("finish"));
-            return el.Displayed && !string.IsNullOrWhiteSpace(el.Text) ? el : null;
-        })!;
-
-        Assert.That(finish.Text, Is.EqualTo("Hello World!"));
+        Assert.That(prices, Has.Count.EqualTo(6));
+        Assert.That(prices, Is.Ordered);
     }
 }
