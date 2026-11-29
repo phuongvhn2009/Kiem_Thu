@@ -18,6 +18,7 @@ dotnet test SauceDemo.Tests
 - **Lab 1 (Nền):** Khởi tạo project `SauceDemo.Tests`, mở `https://www.saucedemo.com/`, kiểm tra tiêu đề `Swag Labs` và đóng trình duyệt sạch.
 - **Lab 2 (Nền):** Kiểm thử đăng nhập thuận/nghịch (hợp lệ, sai mật khẩu, tài khoản bị khóa, bỏ trống username) và kiểm tra danh sách 6 sản phẩm trên trang Inventory (viết trực tiếp theo kịch bản, chưa dùng Page Object).
 - **Lab 3:** Xử lý tình huống phức tạp (`dynamic_loading/2` với `WebDriverWait`, sắp xếp giá bằng `SelectElement`, 3 loại JavaScript Alert/Confirm/Prompt, `iframe`, chụp ảnh tự động khi test Failed, và chẩn đoán flaky test cùng AI).
+- **Lab 4:** Refactor toàn bộ test Lab 2–3 sang Page Object Model (`Pages/` với `BasePage`, `LoginPage`, `InventoryPage`, `TheInternetPage` và `Tests/`), giữ nguyên hành vi (12/12 PASS trước & sau), áp dụng chaining `DangNhap(...).SapXep("lohi").LayDanhSachGia()` với `Is.Ordered`, và thẩm định kết quả refactor từ AI.
 
 ## Lab 3 — Xử lý các tình huống phức tạp
 
@@ -74,3 +75,192 @@ Hãy liệt kê các nguyên nhân có thể gây ra lỗi này / tình trạng 
 
 **3. Tự kiểm chứng & nhận xét:**
 Các nguyên nhân 1, 2 và 3 mà AI chỉ ra hoàn toàn chính xác vì `pageLoadStrategy = normal` không chờ DOM sinh động sau `Click()` và không có cơ chế chờ nào khiến `FindElement` ném `NoSuchElementException` ngay lập tức. Nguyên nhân 4 (*mạng chậm, máy tải nặng*) chỉ là yếu tố phụ khi timeout đặt quá sát ngưỡng, không phải nguyên nhân gốc của ca rớt 100% này vì `/dynamic_loading/2` chủ động tạo trễ JavaScript vài giây nên mạng nhanh vẫn rớt nếu thiếu Explicit Wait. Đoạn code AI gợi ý dùng đúng chuẩn `WebDriverWait.Until(...)` của Selenium 4 (không dùng `Thread.Sleep`), nhưng tạo `new WebDriverWait(..., 10s)` ngay trong từng hàm test sẽ gây lặp code; trong bài làm thực tế mình đưa `wait` lên cấp class trong `[SetUp]` với ngưỡng 15 giây và kiểm tra thêm `!string.IsNullOrWhiteSpace(el.Text)`. Chạy lặp 10 lần liên tiếp test `DynamicLoading_CoExplicitWait_HienThiHelloWorld` cho kết quả **10/10 PASS** (`113.93s`), xác nhận đã xử lý dứt điểm tình trạng flaky.
+
+## Lab 4 — Page Object Model (POM)
+
+### Phần C & D — Đối chiếu trước/sau refactor & chaining
+- **Trước refactor (`lab3`):** `12/12 PASS` (`47.40s`) — [before-refactor.png](screenshots/lab4/before-refactor.png)
+- **Sau refactor (`feat/lab4`):** `12/12 PASS` (`48.16s`) — [after-refactor.png](screenshots/lab4/after-refactor.png)
+- **3 phép thử POM:** không còn `By` trong `Tests/*.cs` (`0`), không có `Assert` trong `Pages/*.cs` (`0`), không có phương thức `public` nào trong `Pages/*.cs` trả về `IWebElement` (`0`).
+- **Chaining (Phần D):** `loginPage.DangNhap("standard_user", "secret_sauce").SapXep("lohi").LayDanhSachGia()` kiểm chứng bằng `Assert.That(prices, Is.Ordered)`.
+
+### Phần E — Thẩm định AI refactor sang POM
+
+**1. Prompt đã dùng:**
+````text
+Hãy refactor file test C# (NUnit + Selenium) dưới đây sang mô hình Page Object Model (POM) bằng cách tách thành:
+1. BasePage (abstract) chứa Driver, WebDriverWait và hàm Tim(By) tìm phần tử kèm chờ.
+2. LoginPage kế thừa BasePage, chứa locator private readonly By, có DangNhap(string tk, string mk) trả về InventoryPage và LayThongBaoLoi().
+3. LoginTests (kế thừa hoặc sử dụng LoginPage) không còn bất kỳ chữ "By" nào trong file test.
+
+Quy ước bắt buộc:
+- Namespace khớp thư mục: SauceDemo.Tests.Pages và SauceDemo.Tests.Tests.
+- Tất cả locator phải để private readonly By trong Page class.
+- Không đặt Assert bên trong Page Object.
+- Không có Page Object nào trả về IWebElement.
+- Giữ nguyên hành vi kiểm thử ban đầu, không dùng Thread.Sleep.
+
+Code gốc cần refactor:
+```csharp
+using NUnit.Framework;
+using NUnit.Framework.Interfaces;
+using OpenQA.Selenium;
+using OpenQA.Selenium.Chrome;
+
+namespace SauceDemo.Tests;
+
+[TestFixture]
+public class LoginTests
+{
+    private IWebDriver driver = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        var options = new ChromeOptions();
+        options.AddArguments(
+            "--headless=new",
+            "--window-size=1440,1000",
+            "--no-sandbox",
+            "--disable-dev-shm-usage",
+            "--incognito",
+            "--disable-features=PasswordLeakDetection");
+        options.AddUserProfilePreference("credentials_enable_service", false);
+        options.AddUserProfilePreference("profile.password_manager_enabled", false);
+        options.AddUserProfilePreference("profile.password_manager_leak_detection", false);
+
+        driver = new ChromeDriver(options);
+        driver.Navigate().GoToUrl("https://www.saucedemo.com/");
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        try
+        {
+            if (TestContext.CurrentContext.Result.Outcome.Status == TestStatus.Failed &&
+                driver is ITakesScreenshot camera)
+            {
+                var dir = Path.Combine(TestContext.CurrentContext.WorkDirectory, "screenshots");
+                Directory.CreateDirectory(dir);
+                var invalidChars = Path.GetInvalidFileNameChars();
+                var safeName = string.Concat(TestContext.CurrentContext.Test.Name
+                    .Select(c => invalidChars.Contains(c) ? '_' : c));
+                var filePath = Path.Combine(dir, $"{safeName}.png");
+                camera.GetScreenshot().SaveAsFile(filePath);
+                TestContext.AddTestAttachment(filePath);
+            }
+        }
+        finally
+        {
+            driver?.Quit();
+            driver?.Dispose();
+        }
+    }
+
+    [Test]
+    public void MoTrangChu_HienThiTieuDeSwagLabs()
+    {
+        TestContext.Out.WriteLine(driver.Title);
+        Assert.That(driver.Title, Is.EqualTo("Swag Labs"));
+        Assert.That(driver.Url, Does.StartWith("https://www.saucedemo.com"));
+    }
+
+    [Test]
+    public void DangNhapThanhCong_VaoTrangSanPham()
+    {
+        driver.FindElement(By.Id("user-name")).SendKeys("standard_user");
+        driver.FindElement(By.Id("password")).SendKeys("secret_sauce");
+        driver.FindElement(By.Id("login-button")).Click();
+
+        Assert.That(driver.Url, Does.EndWith("/inventory.html"));
+        Assert.That(driver.FindElement(By.CssSelector("[data-test='title']")).Text, Is.EqualTo("Products"));
+    }
+
+    [Test]
+    public void DangNhapSaiMatKhau_HienThiThongBaoLoi()
+    {
+        driver.FindElement(By.Id("user-name")).SendKeys("standard_user");
+        driver.FindElement(By.Id("password")).SendKeys("wrong_password");
+        driver.FindElement(By.Id("login-button")).Click();
+
+        var loi = driver.FindElement(By.CssSelector("[data-test='error']")).Text;
+        Assert.That(loi, Is.EqualTo("Epic sadface: Username and password do not match any user in this service"));
+    }
+
+    [Test]
+    public void DangNhapTaiKhoanBiKhoa_HienThiThongBaoLoi()
+    {
+        driver.FindElement(By.Id("user-name")).SendKeys("locked_out_user");
+        driver.FindElement(By.Id("password")).SendKeys("secret_sauce");
+        driver.FindElement(By.Id("login-button")).Click();
+
+        var loi = driver.FindElement(By.CssSelector("[data-test='error']")).Text;
+        Assert.That(loi, Is.EqualTo("Epic sadface: Sorry, this user has been locked out."));
+    }
+
+    [Test]
+    public void DangNhapBoTrongUsername_HienThiThongBaoLoi()
+    {
+        driver.FindElement(By.Id("password")).SendKeys("secret_sauce");
+        driver.FindElement(By.Id("login-button")).Click();
+
+        var loi = driver.FindElement(By.CssSelector("[data-test='error']")).Text;
+        Assert.That(loi, Is.EqualTo("Epic sadface: Username is required"));
+    }
+}
+```
+````
+
+**2. Kết quả AI (Claude Sonnet 5.5) trả về** ([ảnh 1](screenshots/lab4/part-e-ai-1.png), [ảnh 2](screenshots/lab4/part-e-ai-2.png)):
+AI tách 4 file (`Pages/BasePage.cs`, `Pages/LoginPage.cs`, `Pages/InventoryPage.cs`, `Tests/LoginTests.cs`):
+```csharp
+// Pages/BasePage.cs (trích phần chính do AI sinh)
+public abstract class BasePage
+{
+    protected IWebDriver Driver { get; }
+    protected WebDriverWait Wait { get; }
+
+    protected BasePage(IWebDriver driver)
+    {
+        Driver = driver;
+        Wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
+        Wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+    }
+
+    public string Url => Driver.Url;
+
+    protected IWebElement Tim(By locator)
+    {
+        return Wait.Until(d =>
+        {
+            var element = d.FindElement(locator);
+            return element.Displayed ? element : null;
+        })!;
+    }
+}
+
+// Tests/LoginTests.cs (trích hàm bị sai quy ước)
+[SetUp]
+public void SetUp()
+{
+    // ... khởi tạo driver ...
+    driver.Navigate().GoToUrl("https://www.saucedemo.com/");
+    loginPage = new LoginPage(driver);
+}
+
+[Test]
+public void MoTrangChu_HienThiTieuDeSwagLabs()
+{
+    TestContext.Out.WriteLine(driver.Title);
+    Assert.That(driver.Title, Is.EqualTo("Swag Labs"));
+    Assert.That(loginPage.Url, Does.StartWith("https://www.saucedemo.com"));
+}
+```
+*(Bản nguyên văn đầy đủ của `Pages/BasePage.cs`, `Pages/LoginPage.cs`, `Pages/InventoryPage.cs` và `Tests/LoginTests.cs` từ AI đã lưu kèm ảnh đối chiếu.)*
+
+**3. Chỉ ra chỗ AI sai / chưa đúng quy ước & các tiêu chí đã kiểm:**
+1. **Rò rỉ `driver` trực tiếp trong test (`MoTrangChu_HienThiTieuDeSwagLabs`):** AI đã bọc `BasePage.Url` để test gọi `loginPage.Url`, nhưng lại không bọc `Title` mà gọi thẳng `driver.Title` trong test — vi phạm đóng gói POM và thiếu nhất quán.
+2. **Chưa đóng gói điều hướng mở trang vào Page Object:** `SetUp()` của AI vẫn gọi `driver.Navigate().GoToUrl(...)` thay vì đưa vào phương thức `loginPage.MoTrang(...)` (kèm chờ ô đăng nhập sẵn sàng).
+3. **`BasePage.Tim(By)` thiếu kiểm tra `element.Enabled` và hardcode timeout 10s:** Chỉ kiểm `element.Displayed` (chưa kiểm trạng thái `Enabled` trước khi click/nhập) và không cho truyền `timeoutSeconds` qua constructor để mở rộng ở Lab 5.
+- **Các tiêu chí đã kiểm và AI làm đúng:** namespace khớp thư mục (`SauceDemo.Tests.Pages` / `SauceDemo.Tests.Tests`), `BasePage` `abstract`, locator `private readonly By`, không còn `By` trong `Tests/LoginTests.cs`, không `Assert` trong Page, không trả `IWebElement`, không dùng `Thread.Sleep`.
