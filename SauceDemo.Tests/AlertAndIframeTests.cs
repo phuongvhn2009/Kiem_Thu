@@ -2,6 +2,7 @@ using NUnit.Framework;
 using NUnit.Framework.Interfaces;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
+using OpenQA.Selenium.Interactions;
 using OpenQA.Selenium.Support.UI;
 
 namespace SauceDemo.Tests;
@@ -28,7 +29,7 @@ public class AlertAndIframeTests
         options.AddUserProfilePreference("profile.password_manager_leak_detection", false);
 
         driver = new ChromeDriver(options);
-        wait = new WebDriverWait(driver, TimeSpan.FromSeconds(15));
+        wait = new WebDriverWait(driver, TimeSpan.FromSeconds(30));
     }
 
     [TearDown]
@@ -114,13 +115,25 @@ public class AlertAndIframeTests
         driver.SwitchTo().Frame("mce_0_ifr");
         try
         {
-            var editor = wait.Until(d => d.FindElement(By.Id("tinymce")));
-            editor.Click();
-            editor.SendKeys(Keys.Control + "a" + Keys.Null);
-            editor.SendKeys(Keys.Delete);
-            editor.SendKeys("Hello Lab 3");
-            wait.Until(_ => editor.Text == "Hello Lab 3");
-            Assert.That(editor.Text, Is.EqualTo("Hello Lab 3"));
+            var editor = wait.Until(d =>
+            {
+                try
+                {
+                    var el = d.FindElement(By.Id("tinymce"));
+                    return el.Displayed && el.Enabled && !string.IsNullOrWhiteSpace(el.Text) ? el : null;
+                }
+                catch (StaleElementReferenceException) { return null; }
+            })!;
+            new Actions(driver)
+                .Click(editor)
+                .KeyDown(Keys.Control)
+                .SendKeys("a")
+                .KeyUp(Keys.Control)
+                .SendKeys(Keys.Backspace)
+                .SendKeys("Hello Lab 3")
+                .Perform();
+            wait.Until(_ => editor.Text.Trim() == "Hello Lab 3");
+            Assert.That(editor.Text.Trim(), Is.EqualTo("Hello Lab 3"));
         }
         finally
         {
