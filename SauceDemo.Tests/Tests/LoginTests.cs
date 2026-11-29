@@ -2,13 +2,15 @@ using NUnit.Framework;
 using NUnit.Framework.Interfaces;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
+using SauceDemo.Tests.Pages;
 
-namespace SauceDemo.Tests;
+namespace SauceDemo.Tests.Tests;
 
 [TestFixture]
 public class LoginTests
 {
     private IWebDriver driver = null!;
+    private LoginPage loginPage = null!;
 
     [SetUp]
     public void SetUp()
@@ -26,7 +28,8 @@ public class LoginTests
         options.AddUserProfilePreference("profile.password_manager_leak_detection", false);
 
         driver = new ChromeDriver(options);
-        driver.Navigate().GoToUrl("https://www.saucedemo.com/");
+        loginPage = new LoginPage(driver);
+        loginPage.MoTrang("https://www.saucedemo.com/");
     }
 
     [TearDown]
@@ -57,51 +60,48 @@ public class LoginTests
     [Test]
     public void MoTrangChu_HienThiTieuDeSwagLabs()
     {
-        TestContext.Out.WriteLine(driver.Title);
-        Assert.That(driver.Title, Is.EqualTo("Swag Labs"));
-        Assert.That(driver.Url, Does.StartWith("https://www.saucedemo.com"));
+        TestContext.Out.WriteLine(loginPage.TieuDeTrang);
+        Assert.That(loginPage.TieuDeTrang, Is.EqualTo("Swag Labs"));
+        Assert.That(loginPage.Url, Does.StartWith("https://www.saucedemo.com"));
     }
 
     [Test]
     public void DangNhapThanhCong_VaoTrangSanPham()
     {
-        driver.FindElement(By.Id("user-name")).SendKeys("standard_user");
-        driver.FindElement(By.Id("password")).SendKeys("secret_sauce");
-        driver.FindElement(By.Id("login-button")).Click();
+        var inventoryPage = loginPage.DangNhap("standard_user", "secret_sauce");
 
-        Assert.That(driver.Url, Does.EndWith("/inventory.html"));
-        Assert.That(driver.FindElement(By.CssSelector("[data-test='title']")).Text, Is.EqualTo("Products"));
+        Assert.That(inventoryPage.DaHienThi(), Is.True);
+        Assert.That(inventoryPage.Url, Does.EndWith("/inventory.html"));
+        Assert.That(inventoryPage.LayTieuDe(), Is.EqualTo("Products"));
     }
 
     [Test]
     public void DangNhapSaiMatKhau_HienThiThongBaoLoi()
     {
-        driver.FindElement(By.Id("user-name")).SendKeys("standard_user");
-        driver.FindElement(By.Id("password")).SendKeys("wrong_password");
-        driver.FindElement(By.Id("login-button")).Click();
+        loginPage.DangNhap("standard_user", "wrong_password");
 
-        var loi = driver.FindElement(By.CssSelector("[data-test='error']")).Text;
-        Assert.That(loi, Is.EqualTo("Epic sadface: Username and password do not match any user in this service"));
+        Assert.That(
+            loginPage.LayThongBaoLoi(),
+            Is.EqualTo("Epic sadface: Username and password do not match any user in this service"));
     }
 
     [Test]
     public void DangNhapTaiKhoanBiKhoa_HienThiThongBaoLoi()
     {
-        driver.FindElement(By.Id("user-name")).SendKeys("locked_out_user");
-        driver.FindElement(By.Id("password")).SendKeys("secret_sauce");
-        driver.FindElement(By.Id("login-button")).Click();
+        loginPage.DangNhap("locked_out_user", "secret_sauce");
 
-        var loi = driver.FindElement(By.CssSelector("[data-test='error']")).Text;
-        Assert.That(loi, Is.EqualTo("Epic sadface: Sorry, this user has been locked out."));
+        Assert.That(
+            loginPage.LayThongBaoLoi(),
+            Is.EqualTo("Epic sadface: Sorry, this user has been locked out."));
     }
 
     [Test]
     public void DangNhapBoTrongUsername_HienThiThongBaoLoi()
     {
-        driver.FindElement(By.Id("password")).SendKeys("secret_sauce");
-        driver.FindElement(By.Id("login-button")).Click();
+        loginPage.DangNhap("", "secret_sauce");
 
-        var loi = driver.FindElement(By.CssSelector("[data-test='error']")).Text;
-        Assert.That(loi, Is.EqualTo("Epic sadface: Username is required"));
+        Assert.That(
+            loginPage.LayThongBaoLoi(),
+            Is.EqualTo("Epic sadface: Username is required"));
     }
 }
