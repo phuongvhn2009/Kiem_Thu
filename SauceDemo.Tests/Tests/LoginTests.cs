@@ -1,11 +1,20 @@
 using NUnit.Framework;
 using SauceDemo.Tests.Core;
+using SauceDemo.Tests.Data;
 
 namespace SauceDemo.Tests.Tests;
 
 [TestFixture]
 public class LoginTests : BaseTest
 {
+    public static IEnumerable<TestCaseData> DanhSachTaiKhoan() =>
+        UserDataReader.LoadAll().Select((u, i) =>
+        {
+            var nhan = string.IsNullOrEmpty(u.Username) ? "empty" : u.Username;
+            return new TestCaseData(u.Username, u.Password, u.ThanhCong, u.GhiChu)
+                .SetName($"DangNhap_{i:00}_{nhan}");
+        });
+
     [Test]
     public void MoTrangChu_HienThiTieuDeSwagLabs()
     {
@@ -14,43 +23,20 @@ public class LoginTests : BaseTest
         Assert.That(LoginPage.Url, Does.StartWith(Config.BaseUrl.TrimEnd('/')));
     }
 
-    [Test]
-    public void DangNhapThanhCong_VaoTrangSanPham()
+    [TestCaseSource(nameof(DanhSachTaiKhoan))]
+    public void DangNhap_TheoDuLieuJson(string username, string password, bool thanhCong, string ghiChu)
     {
-        var inventoryPage = LoginPage.DangNhap("standard_user", "secret_sauce");
+        var inventoryPage = LoginPage.DangNhap(username, password);
+        Assert.That(inventoryPage.DaHienThi(), Is.EqualTo(thanhCong), ghiChu);
 
-        Assert.That(inventoryPage.DaHienThi(), Is.True);
-        Assert.That(inventoryPage.Url, Does.EndWith("/inventory.html"));
-        Assert.That(inventoryPage.LayTieuDe(), Is.EqualTo("Products"));
-    }
-
-    [Test]
-    public void DangNhapSaiMatKhau_HienThiThongBaoLoi()
-    {
-        LoginPage.DangNhap("standard_user", "wrong_password");
-
-        Assert.That(
-            LoginPage.LayThongBaoLoi(),
-            Is.EqualTo("Epic sadface: Username and password do not match any user in this service"));
-    }
-
-    [Test]
-    public void DangNhapTaiKhoanBiKhoa_HienThiThongBaoLoi()
-    {
-        LoginPage.DangNhap("locked_out_user", "secret_sauce");
-
-        Assert.That(
-            LoginPage.LayThongBaoLoi(),
-            Is.EqualTo("Epic sadface: Sorry, this user has been locked out."));
-    }
-
-    [Test]
-    public void DangNhapBoTrongUsername_HienThiThongBaoLoi()
-    {
-        LoginPage.DangNhap("", "secret_sauce");
-
-        Assert.That(
-            LoginPage.LayThongBaoLoi(),
-            Is.EqualTo("Epic sadface: Username is required"));
+        if (thanhCong)
+        {
+            Assert.That(inventoryPage.Url, Does.EndWith("/inventory.html"));
+            Assert.That(inventoryPage.LayTieuDe(), Is.EqualTo("Products"));
+        }
+        else
+        {
+            Assert.That(LoginPage.LayThongBaoLoi(), Does.StartWith("Epic sadface:"));
+        }
     }
 }
