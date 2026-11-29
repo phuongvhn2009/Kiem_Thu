@@ -16,3 +16,4 @@ dotnet test SauceDemo.Tests
 
 ## Tóm tắt các Lab
 - **Lab 1 (Nền):** Khởi tạo project `SauceDemo.Tests`, mở `https://www.saucedemo.com/`, kiểm tra tiêu đề `Swag Labs` và đóng trình duyệt sạch.
+- **Lab 2 (Nền):** Kiểm thử đăng nhập thuận/nghịch (hợp lệ, sai mật khẩu, tài khoản bị khóa, bỏ trống username) và kiểm tra danh sách 6 sản phẩm trên trang Inventory (viết trực tiếp theo kịch bản, chưa dùng Page Object).

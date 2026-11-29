@@ -42,4 +42,47 @@ public class LoginTests
         Assert.That(driver.Title, Is.EqualTo("Swag Labs"));
         Assert.That(driver.Url, Does.StartWith("https://www.saucedemo.com"));
     }
+
+    [Test]
+    public void DangNhapThanhCong_VaoTrangSanPham()
+    {
+        driver.FindElement(By.Id("user-name")).SendKeys("standard_user");
+        driver.FindElement(By.Id("password")).SendKeys("secret_sauce");
+        driver.FindElement(By.Id("login-button")).Click();
+
+        Assert.That(driver.Url, Does.EndWith("/inventory.html"));
+        Assert.That(driver.FindElement(By.CssSelector("[data-test='title']")).Text, Is.EqualTo("Products"));
+    }
+
+    [Test]
+    public void DangNhapSaiMatKhau_HienThiThongBaoLoi()
+    {
+        driver.FindElement(By.Id("user-name")).SendKeys("standard_user");
+        driver.FindElement(By.Id("password")).SendKeys("wrong_password");
+        driver.FindElement(By.Id("login-button")).Click();
+
+        var loi = driver.FindElement(By.CssSelector("[data-test='error']")).Text;
+        Assert.That(loi, Is.EqualTo("Epic sadface: Username and password do not match any user in this service"));
+    }
+
+    [Test]
+    public void DangNhapTaiKhoanBiKhoa_HienThiThongBaoLoi()
+    {
+        driver.FindElement(By.Id("user-name")).SendKeys("locked_out_user");
+        driver.FindElement(By.Id("password")).SendKeys("secret_sauce");
+        driver.FindElement(By.Id("login-button")).Click();
+
+        var loi = driver.FindElement(By.CssSelector("[data-test='error']")).Text;
+        Assert.That(loi, Is.EqualTo("Epic sadface: Sorry, this user has been locked out."));
+    }
+
+    [Test]
+    public void DangNhapBoTrongUsername_HienThiThongBaoLoi()
+    {
+        driver.FindElement(By.Id("password")).SendKeys("secret_sauce");
+        driver.FindElement(By.Id("login-button")).Click();
+
+        var loi = driver.FindElement(By.CssSelector("[data-test='error']")).Text;
+        Assert.That(loi, Is.EqualTo("Epic sadface: Username is required"));
+    }
 }
