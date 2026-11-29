@@ -52,18 +52,42 @@ public abstract class BaseTest
 
         try
         {
+            var test = TestContext.CurrentContext.Test;
             var result = TestContext.CurrentContext.Result;
-            if (result.Outcome.Status == TestStatus.Failed)
+            var isFailed = result.Outcome.Status == TestStatus.Failed;
+            var compactError = CompactSingleLine(result.Message);
+            var screenshotPath = "";
+
+            if (isFailed)
             {
                 var dir = Path.Combine(TestContext.CurrentContext.WorkDirectory, "screenshots");
-                var screenshotPath = ScreenshotHelper.Capture(Driver, dir) ?? "";
-                var error = CompactSingleLine(result.Message);
-                Log.Error($"FAIL {testName} ({durationMs}ms) | URL={currentUrl} | Error={error} | Screenshot={screenshotPath}");
+                screenshotPath = ScreenshotHelper.Capture(Driver, dir) ?? "";
+                Log.Error($"FAIL {testName} ({durationMs}ms) | URL={currentUrl} | Error={compactError} | Screenshot={screenshotPath}");
             }
             else
             {
                 Log.Info($"PASS {testName} ({durationMs}ms) | URL={currentUrl}");
             }
+
+            var categories = string.Join(", ",
+                GetType().GetCustomAttributes(typeof(CategoryAttribute), inherit: true)
+                    .OfType<CategoryAttribute>()
+                    .Select(c => c.Name)
+                    .Concat(test.Properties["Category"].OfType<string>())
+                    .Distinct(StringComparer.OrdinalIgnoreCase));
+            var scenario = test.Properties["Description"].OfType<string>().FirstOrDefault() ?? "";
+
+            TestReportCollector.Record(new TestRunRecord(
+                TestName: testName,
+                FixtureName: GetType().Name,
+                Categories: categories,
+                Scenario: scenario,
+                Url: currentUrl,
+                Status: isFailed ? "FAIL" : "PASS",
+                DurationMs: durationMs,
+                ErrorMessage: compactError,
+                ScreenshotPath: screenshotPath,
+                FinishedAt: DateTime.UtcNow));
         }
         finally
         {
