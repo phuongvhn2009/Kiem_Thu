@@ -17,3 +17,60 @@ dotnet test SauceDemo.Tests
 ## Tóm tắt các Lab
 - **Lab 1 (Nền):** Khởi tạo project `SauceDemo.Tests`, mở `https://www.saucedemo.com/`, kiểm tra tiêu đề `Swag Labs` và đóng trình duyệt sạch.
 - **Lab 2 (Nền):** Kiểm thử đăng nhập thuận/nghịch (hợp lệ, sai mật khẩu, tài khoản bị khóa, bỏ trống username) và kiểm tra danh sách 6 sản phẩm trên trang Inventory (viết trực tiếp theo kịch bản, chưa dùng Page Object).
+- **Lab 3:** Xử lý tình huống phức tạp (`dynamic_loading/2` với `WebDriverWait`, sắp xếp giá bằng `SelectElement`, 3 loại JavaScript Alert/Confirm/Prompt, `iframe`, chụp ảnh tự động khi test Failed, và chẩn đoán flaky test cùng AI).
+
+## Lab 3 — Xử lý các tình huống phức tạp
+
+### Phần A — Giải thích vấn đề đồng bộ trên `/dynamic_loading/2`
+Mặc định của Selenium (`pageLoadStrategy = normal`) chỉ chờ tài liệu HTML ban đầu tải xong khi điều hướng trang, không chờ các phần tử được JavaScript tạo thêm sau khi bấm nút `Start`. Vì vậy, lệnh `driver.FindElement(By.Id("finish"))` gọi ngay sau `Click()` sẽ tìm khi `#finish` chưa tồn tại trong DOM và ném `NoSuchElementException`. Khi thay bằng Explicit Wait (`WebDriverWait.Until`), Selenium chủ động lặp lại việc tìm phần tử tới khi `#finish` hiển thị và có chữ nên test PASS ổn định (đã kiểm chứng chạy lặp **10/10 PASS** trong `113.93s`, không dùng `Thread.Sleep` hay `ImplicitWait`).
+
+- Ảnh ca không chờ (RỚT với `NoSuchElementException`): [part-a-fail.png](screenshots/lab3/part-a-fail.png)
+- Ảnh ca có Explicit Wait (PASS): [part-a-pass.png](screenshots/lab3/part-a-pass.png)
+
+### Phần D — Chụp ảnh tự động khi test Failed
+`[TearDown]` kiểm tra `Outcome.Status == TestStatus.Failed` trong khối `try/finally` để chụp ảnh theo tên ca test và đính kèm qua `TestContext.AddTestAttachment(filePath)`, đảm bảo vẫn gọi `Quit()`/`Dispose()` trình duyệt.
+
+- Ảnh tự động chụp từ ca cố ý rớt `[Explicit]`: [DynamicLoading_KhongCho_BiLoiNoSuchElementException.png](screenshots/lab3/DynamicLoading_KhongCho_BiLoiNoSuchElementException.png)
+
+### Phần E — Chẩn đoán flaky test cùng AI
+
+**1. Prompt đã dùng:**
+```text
+Tôi đang viết test tự động bằng C#, NUnit 4.3.2 và Selenium.WebDriver 4.52.0 trên .NET 10, chạy với Chrome 158.0.8127.88 (--headless=new, không dùng ImplicitWait và không dùng Thread.Sleep).
+
+Khi chạy test kiểm tra trang https://the-internet.herokuapp.com/dynamic_loading/2, phần tử #finish được JavaScript tạo ra sau khi thanh loading chạy xong vài giây.
+
+Code test bị lỗi:
+[Test]
+public void DynamicLoading_KhongCho_BiLoiNoSuchElementException()
+{
+    driver.Navigate().GoToUrl("https://the-internet.herokuapp.com/dynamic_loading/2");
+    driver.FindElement(By.CssSelector("#start button")).Click();
+
+    var text = driver.FindElement(By.Id("finish")).Text;
+    Assert.That(text, Is.EqualTo("Hello World!"));
+}
+
+Lỗi nguyên văn khi chạy:
+OpenQA.Selenium.NoSuchElementException : no such element: Unable to locate element: {"method":"css selector","selector":"#finish"}
+  (Session info: chrome=158.0.8127.88); For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#nosuchelementexception
+   at OpenQA.Selenium.WebDriver.FindElement(By by)
+   at SauceDemo.Tests.DynamicLoadingTests.DynamicLoading_KhongCho_BiLoiNoSuchElementException() in D:\KIEMTHUMOI\KiemThu\SauceDemo.Tests\DynamicLoadingTests.cs:line 65
+
+Tần suất và điều kiện:
+- Với đoạn code trên: rớt 100% các lần chạy ngay tại dòng driver.FindElement(By.Id("finish")) (hoặc chập chờn nếu mạng/JS chạy kịp rất hiếm khi xảy ra).
+- Tôi chưa cấu hình bất kỳ cơ chế chờ nào ngoài mặc định pageLoadStrategy = normal.
+
+Hãy liệt kê các nguyên nhân có thể gây ra lỗi này / tình trạng test chập chờn (flaky) và đề xuất cách khắc phục đúng chuẩn Selenium 4 (không dùng Thread.Sleep).
+```
+
+**2. Kết quả AI (Claude Sonnet 5.5) trả về** ([ảnh 1](screenshots/lab3/part-e-ai-1.png), [ảnh 2](screenshots/lab3/part-e-ai-2.png)):
+- **Nguyên nhân:**
+  1. **Chưa chờ phần tử được tạo (nguyên nhân chính):** Sau khi bấm Start, JavaScript hiện thanh loading rồi vài giây sau mới thêm `#finish` vào DOM. `FindElement` chạy ngay sau `Click()`, khi phần tử chưa tồn tại, nên ném `NoSuchElementException`.
+  2. **`pageLoadStrategy = normal` không giải quyết được:** Chiến lược này chỉ chờ tài liệu và tài nguyên tải xong khi chuyển trang, không chờ nội dung do JavaScript tạo ra sau đó.
+  3. **Không có cơ chế chờ nào cho `FindElement`:** Implicit wait mặc định bằng 0, nên Selenium tìm một lần, không thấy là báo lỗi ngay.
+  4. **Yếu tố làm thời gian dao động:** Mạng chậm, máy tải nặng hoặc máy chủ phản hồi chậm làm thời điểm trang sẵn sàng thay đổi; test sẽ chập chờn nếu thời gian chờ đặt sát với thời gian loading.
+- **Cách khắc phục AI đề xuất:** Dùng Explicit Wait (`WebDriverWait(driver, TimeSpan.FromSeconds(10))` với `using OpenQA.Selenium.Support.UI;` và gói `Selenium.Support`), chờ `element.Displayed ? element : null`, không dùng `Thread.Sleep`, không trộn implicit wait với explicit wait, và chạy lại 10–20 lần đều xanh trước khi kết luận ổn định.
+
+**3. Tự kiểm chứng & nhận xét:**
+Các nguyên nhân 1, 2 và 3 mà AI chỉ ra hoàn toàn chính xác vì `pageLoadStrategy = normal` không chờ DOM sinh động sau `Click()` và không có cơ chế chờ nào khiến `FindElement` ném `NoSuchElementException` ngay lập tức. Nguyên nhân 4 (*mạng chậm, máy tải nặng*) chỉ là yếu tố phụ khi timeout đặt quá sát ngưỡng, không phải nguyên nhân gốc của ca rớt 100% này vì `/dynamic_loading/2` chủ động tạo trễ JavaScript vài giây nên mạng nhanh vẫn rớt nếu thiếu Explicit Wait. Đoạn code AI gợi ý dùng đúng chuẩn `WebDriverWait.Until(...)` của Selenium 4 (không dùng `Thread.Sleep`), nhưng tạo `new WebDriverWait(..., 10s)` ngay trong từng hàm test sẽ gây lặp code; trong bài làm thực tế mình đưa `wait` lên cấp class trong `[SetUp]` với ngưỡng 15 giây và kiểm tra thêm `!string.IsNullOrWhiteSpace(el.Text)`. Chạy lặp 10 lần liên tiếp test `DynamicLoading_CoExplicitWait_HienThiHelloWorld` cho kết quả **10/10 PASS** (`113.93s`), xác nhận đã xử lý dứt điểm tình trạng flaky.
