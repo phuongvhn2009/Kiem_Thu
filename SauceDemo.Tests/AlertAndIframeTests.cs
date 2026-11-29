@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using NUnit.Framework.Interfaces;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
 using OpenQA.Selenium.Support.UI;
@@ -33,8 +34,26 @@ public class AlertAndIframeTests
     [TearDown]
     public void TearDown()
     {
-        driver?.Quit();
-        driver?.Dispose();
+        try
+        {
+            if (TestContext.CurrentContext.Result.Outcome.Status == TestStatus.Failed &&
+                driver is ITakesScreenshot camera)
+            {
+                var dir = Path.Combine(TestContext.CurrentContext.WorkDirectory, "screenshots");
+                Directory.CreateDirectory(dir);
+                var invalidChars = Path.GetInvalidFileNameChars();
+                var safeName = string.Concat(TestContext.CurrentContext.Test.Name
+                    .Select(c => invalidChars.Contains(c) ? '_' : c));
+                var filePath = Path.Combine(dir, $"{safeName}.png");
+                camera.GetScreenshot().SaveAsFile(filePath);
+                TestContext.AddTestAttachment(filePath);
+            }
+        }
+        finally
+        {
+            driver?.Quit();
+            driver?.Dispose();
+        }
     }
 
     private IAlert ChoAlert() => wait.Until(d =>
