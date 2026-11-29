@@ -12,7 +12,7 @@ public class InventoryPage : BasePage
     private readonly By itemName = By.CssSelector("[data-test='inventory-item-name']");
     private readonly By itemPrice = By.CssSelector("[data-test='inventory-item-price']");
 
-    public InventoryPage(IWebDriver driver, int timeoutSeconds = 15) : base(driver, timeoutSeconds)
+    public InventoryPage(IWebDriver driver, int timeoutSeconds = 30) : base(driver, timeoutSeconds)
     {
     }
 

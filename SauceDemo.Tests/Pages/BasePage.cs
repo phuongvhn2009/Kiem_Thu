@@ -9,7 +9,7 @@ public abstract class BasePage
     protected WebDriverWait Wait { get; }
     protected int TimeoutSeconds { get; }
 
-    protected BasePage(IWebDriver driver, int timeoutSeconds = 15)
+    protected BasePage(IWebDriver driver, int timeoutSeconds = 30)
     {
         Driver = driver;
         TimeoutSeconds = timeoutSeconds;

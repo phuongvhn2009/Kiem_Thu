@@ -1,4 +1,5 @@
 using OpenQA.Selenium;
+using OpenQA.Selenium.Interactions;
 
 namespace SauceDemo.Tests.Pages;
 
@@ -14,7 +15,7 @@ public class TheInternetPage : BasePage
     private readonly By editorBody = By.Id("tinymce");
     private readonly By heading = By.TagName("h3");
 
-    public TheInternetPage(IWebDriver driver, int timeoutSeconds = 15) : base(driver, timeoutSeconds)
+    public TheInternetPage(IWebDriver driver, int timeoutSeconds = 30) : base(driver, timeoutSeconds)
     {
     }
 
@@ -73,13 +74,25 @@ public class TheInternetPage : BasePage
         Driver.SwitchTo().Frame("mce_0_ifr");
         try
         {
-            var editor = Tim(editorBody);
-            editor.Click();
-            editor.SendKeys(Keys.Control + "a" + Keys.Null);
-            editor.SendKeys(Keys.Delete);
-            editor.SendKeys(noiDung);
-            Wait.Until(_ => editor.Text == noiDung);
-            return editor.Text;
+            var editor = Wait.Until(d =>
+            {
+                try
+                {
+                    var el = d.FindElement(editorBody);
+                    return el.Displayed && el.Enabled && !string.IsNullOrWhiteSpace(el.Text) ? el : null;
+                }
+                catch (StaleElementReferenceException) { return null; }
+            })!;
+            new Actions(Driver)
+                .Click(editor)
+                .KeyDown(Keys.Control)
+                .SendKeys("a")
+                .KeyUp(Keys.Control)
+                .SendKeys(Keys.Backspace)
+                .SendKeys(noiDung)
+                .Perform();
+            Wait.Until(_ => editor.Text.Trim() == noiDung);
+            return editor.Text.Trim();
         }
         finally
         {

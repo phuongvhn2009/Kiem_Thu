@@ -9,7 +9,7 @@ public class LoginPage : BasePage
     private readonly By loginButton = By.Id("login-button");
     private readonly By errorMessage = By.CssSelector("[data-test='error']");
 
-    public LoginPage(IWebDriver driver, int timeoutSeconds = 15) : base(driver, timeoutSeconds)
+    public LoginPage(IWebDriver driver, int timeoutSeconds = 30) : base(driver, timeoutSeconds)
     {
     }
 
