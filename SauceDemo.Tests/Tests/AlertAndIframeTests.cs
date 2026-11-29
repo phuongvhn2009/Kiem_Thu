@@ -4,7 +4,7 @@ using SauceDemo.Tests.Pages;
 
 namespace SauceDemo.Tests.Tests;
 
-[TestFixture]
+[TestFixture, Category("Lab")]
 public class AlertAndIframeTests : BaseTest
 {
     [Test]

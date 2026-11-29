@@ -4,18 +4,22 @@ using SauceDemo.Tests.Data;
 
 namespace SauceDemo.Tests.Tests;
 
-[TestFixture]
+[TestFixture, Category("Login")]
 public class LoginTests : BaseTest
 {
     public static IEnumerable<TestCaseData> DanhSachTaiKhoan() =>
         UserDataReader.LoadAll().Select((u, i) =>
         {
             var nhan = string.IsNullOrEmpty(u.Username) ? "empty" : u.Username;
-            return new TestCaseData(u.Username, u.Password, u.ThanhCong, u.GhiChu)
-                .SetName($"DangNhap_{i:00}_{nhan}");
+            var tc = new TestCaseData(u.Username, u.Password, u.ThanhCong, u.GhiChu)
+                .SetName($"DangNhap_{i:00}_{nhan}")
+                .SetDescription(u.GhiChu);
+            if (u.Username == "standard_user" && u.ThanhCong)
+                tc.SetCategory("Smoke");
+            return tc;
         });
 
-    [Test]
+    [Test, Category("Smoke")]
     public void MoTrangChu_HienThiTieuDeSwagLabs()
     {
         TestContext.Out.WriteLine(LoginPage.TieuDeTrang);

@@ -3,10 +3,10 @@ using SauceDemo.Tests.Core;
 
 namespace SauceDemo.Tests.Tests;
 
-[TestFixture]
+[TestFixture, Category("Inventory")]
 public class InventoryTests : BaseTest
 {
-    [Test]
+    [Test, Category("Smoke")]
     public void TrangSanPham_HienThiDu6SanPhamCoTenVaGia()
     {
         var inventoryPage = LoginPage.DangNhap("standard_user", "secret_sauce");
