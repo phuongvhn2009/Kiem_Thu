@@ -1,66 +1,15 @@
 using NUnit.Framework;
-using NUnit.Framework.Interfaces;
-using OpenQA.Selenium;
-using OpenQA.Selenium.Chrome;
-using SauceDemo.Tests.Pages;
+using SauceDemo.Tests.Core;
 
 namespace SauceDemo.Tests.Tests;
 
 [TestFixture]
-public class InventoryTests
+public class InventoryTests : BaseTest
 {
-    private IWebDriver driver = null!;
-    private LoginPage loginPage = null!;
-
-    [SetUp]
-    public void SetUp()
-    {
-        var options = new ChromeOptions();
-        options.AddArguments(
-            "--headless=new",
-            "--window-size=1440,1000",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            "--incognito",
-            "--disable-features=PasswordLeakDetection");
-        options.AddUserProfilePreference("credentials_enable_service", false);
-        options.AddUserProfilePreference("profile.password_manager_enabled", false);
-        options.AddUserProfilePreference("profile.password_manager_leak_detection", false);
-
-        driver = new ChromeDriver(options);
-        loginPage = new LoginPage(driver);
-        loginPage.MoTrang("https://www.saucedemo.com/");
-    }
-
-    [TearDown]
-    public void TearDown()
-    {
-        try
-        {
-            if (TestContext.CurrentContext.Result.Outcome.Status == TestStatus.Failed &&
-                driver is ITakesScreenshot camera)
-            {
-                var dir = Path.Combine(TestContext.CurrentContext.WorkDirectory, "screenshots");
-                Directory.CreateDirectory(dir);
-                var invalidChars = Path.GetInvalidFileNameChars();
-                var safeName = string.Concat(TestContext.CurrentContext.Test.Name
-                    .Select(c => invalidChars.Contains(c) ? '_' : c));
-                var filePath = Path.Combine(dir, $"{safeName}.png");
-                camera.GetScreenshot().SaveAsFile(filePath);
-                TestContext.AddTestAttachment(filePath);
-            }
-        }
-        finally
-        {
-            driver?.Quit();
-            driver?.Dispose();
-        }
-    }
-
     [Test]
     public void TrangSanPham_HienThiDu6SanPhamCoTenVaGia()
     {
-        var inventoryPage = loginPage.DangNhap("standard_user", "secret_sauce");
+        var inventoryPage = LoginPage.DangNhap("standard_user", "secret_sauce");
 
         Assert.That(inventoryPage.DaHienThi(), Is.True);
         Assert.That(inventoryPage.Url, Does.EndWith("/inventory.html"));
@@ -81,7 +30,7 @@ public class InventoryTests
     [Test]
     public void SapXepGiaTangDan_DanhSachGiaThucSuTangDan()
     {
-        var prices = loginPage.DangNhap("standard_user", "secret_sauce")
+        var prices = LoginPage.DangNhap("standard_user", "secret_sauce")
             .SapXep("lohi")
             .LayDanhSachGia();
 

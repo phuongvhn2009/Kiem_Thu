@@ -1,0 +1,50 @@
+[
+  {
+    "Username": "standard_user",
+    "Password": "secret_sauce",
+    "ThanhCong": true,
+    "GhiChu": "Dang nhap hop le"
+  },
+  {
+    "Username": "locked_out_user",
+    "Password": "secret_sauce",
+    "ThanhCong": false,
+    "GhiChu": "Tai khoan bi khoa"
+  },
+  {
+    "Username": "standard_user",
+    "Password": "wrong_password",
+    "ThanhCong": false,
+    "GhiChu": "Sai mat khau"
+  },
+  {
+    "Username": "",
+    "Password": "secret_sauce",
+    "ThanhCong": false,
+    "GhiChu": "Bien: bo trong username"
+  },
+  {
+    "Username": "standard_user",
+    "Password": "",
+    "ThanhCong": false,
+    "GhiChu": "Bien: bo trong password"
+  },
+  {
+    "Username": " standard_user ",
+    "Password": "secret_sauce",
+    "ThanhCong": false,
+    "GhiChu": "Bien: username co khoang trang thua"
+  },
+  {
+    "Username": "' OR 1=1 --",
+    "Password": "secret_sauce",
+    "ThanhCong": false,
+    "GhiChu": "Bien: ky tu dac biet SQL injection"
+  },
+  {
+    "Username": "standard_user",
+    "Password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "ThanhCong": false,
+    "GhiChu": "Bien: mat khau dai 256 ky tu"
+  }
+]

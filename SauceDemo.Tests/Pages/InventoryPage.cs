@@ -18,8 +18,16 @@ public class InventoryPage : BasePage
 
     public bool DaHienThi()
     {
-        var heading = Tim(title);
-        return heading.Displayed && heading.Text == "Products";
+        try
+        {
+            return new WebDriverWait(Driver, TimeSpan.FromSeconds(Math.Min(TimeoutSeconds, 3))).Until(d =>
+                d.Url.EndsWith("/inventory.html", StringComparison.Ordinal) &&
+                d.FindElements(title).Any(e => e.Displayed && e.Text == "Products"));
+        }
+        catch (WebDriverTimeoutException)
+        {
+            return false;
+        }
     }
 
     public string LayTieuDe() => Tim(title).Text;

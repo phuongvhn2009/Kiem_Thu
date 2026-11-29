@@ -1,65 +1,17 @@
 using NUnit.Framework;
-using NUnit.Framework.Interfaces;
-using OpenQA.Selenium;
-using OpenQA.Selenium.Chrome;
+using SauceDemo.Tests.Core;
 using SauceDemo.Tests.Pages;
 
 namespace SauceDemo.Tests.Tests;
 
 [TestFixture]
-public class AlertAndIframeTests
+public class AlertAndIframeTests : BaseTest
 {
-    private IWebDriver driver = null!;
-    private TheInternetPage page = null!;
-
-    [SetUp]
-    public void SetUp()
-    {
-        var options = new ChromeOptions();
-        options.AddArguments(
-            "--headless=new",
-            "--window-size=1440,1000",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            "--incognito",
-            "--disable-features=PasswordLeakDetection");
-        options.AddUserProfilePreference("credentials_enable_service", false);
-        options.AddUserProfilePreference("profile.password_manager_enabled", false);
-        options.AddUserProfilePreference("profile.password_manager_leak_detection", false);
-
-        driver = new ChromeDriver(options);
-        page = new TheInternetPage(driver);
-    }
-
-    [TearDown]
-    public void TearDown()
-    {
-        try
-        {
-            if (TestContext.CurrentContext.Result.Outcome.Status == TestStatus.Failed &&
-                driver is ITakesScreenshot camera)
-            {
-                var dir = Path.Combine(TestContext.CurrentContext.WorkDirectory, "screenshots");
-                Directory.CreateDirectory(dir);
-                var invalidChars = Path.GetInvalidFileNameChars();
-                var safeName = string.Concat(TestContext.CurrentContext.Test.Name
-                    .Select(c => invalidChars.Contains(c) ? '_' : c));
-                var filePath = Path.Combine(dir, $"{safeName}.png");
-                camera.GetScreenshot().SaveAsFile(filePath);
-                TestContext.AddTestAttachment(filePath);
-            }
-        }
-        finally
-        {
-            driver?.Quit();
-            driver?.Dispose();
-        }
-    }
-
     [Test]
     public void JsAlert_Accept_HienThiKetQuaDung()
     {
-        page.MoTrang("https://the-internet.herokuapp.com/javascript_alerts");
+        var page = new TheInternetPage(Driver, Config.TimeoutSeconds, Config.LabBaseUrl);
+        page.MoTrang("javascript_alerts");
         var alertText = page.MoJsAlert();
         Assert.That(alertText, Is.EqualTo("I am a JS Alert"));
 
@@ -70,7 +22,8 @@ public class AlertAndIframeTests
     [Test]
     public void JsConfirm_Dismiss_HienThiKetQuaCancel()
     {
-        page.MoTrang("https://the-internet.herokuapp.com/javascript_alerts");
+        var page = new TheInternetPage(Driver, Config.TimeoutSeconds, Config.LabBaseUrl);
+        page.MoTrang("javascript_alerts");
         var alertText = page.MoJsConfirm();
         Assert.That(alertText, Is.EqualTo("I am a JS Confirm"));
 
@@ -81,7 +34,8 @@ public class AlertAndIframeTests
     [Test]
     public void JsPrompt_SendKeysVaAccept_HienThiChuoiDaNhap()
     {
-        page.MoTrang("https://the-internet.herokuapp.com/javascript_alerts");
+        var page = new TheInternetPage(Driver, Config.TimeoutSeconds, Config.LabBaseUrl);
+        page.MoTrang("javascript_alerts");
         var alertText = page.MoJsPrompt();
         Assert.That(alertText, Is.EqualTo("I am a JS prompt"));
 
@@ -92,7 +46,8 @@ public class AlertAndIframeTests
     [Test]
     public void Iframe_GoChuVaQuayVeDefaultContent()
     {
-        page.MoTrang("https://the-internet.herokuapp.com/iframe");
+        var page = new TheInternetPage(Driver, Config.TimeoutSeconds, Config.LabBaseUrl);
+        page.MoTrang("iframe");
         var noiDung = page.NhapNoiDungVaoIframe("Hello Lab 3");
         Assert.That(noiDung, Is.EqualTo("Hello Lab 3"));
 

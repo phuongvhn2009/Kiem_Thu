@@ -14,12 +14,14 @@ public class TheInternetPage : BasePage
     private readonly By iframeEditor = By.Id("mce_0_ifr");
     private readonly By editorBody = By.Id("tinymce");
     private readonly By heading = By.TagName("h3");
+    private readonly string baseUrl;
 
-    public TheInternetPage(IWebDriver driver, int timeoutSeconds = 30) : base(driver, timeoutSeconds)
+    public TheInternetPage(IWebDriver driver, int timeoutSeconds, string baseUrl) : base(driver, timeoutSeconds)
     {
+        this.baseUrl = baseUrl;
     }
 
-    public void MoTrang(string url) => Driver.Navigate().GoToUrl(url);
+    public void MoTrang(string duongDan) => Driver.Navigate().GoToUrl(new Uri(new Uri(baseUrl), duongDan));
 
     public void BatDauTaiDong() => Tim(startButton).Click();
 
