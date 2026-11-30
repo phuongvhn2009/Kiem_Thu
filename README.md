@@ -20,6 +20,7 @@ dotnet test SauceDemo.Tests
 - **Lab 3:** Xử lý tình huống phức tạp (`dynamic_loading/2` với `WebDriverWait`, sắp xếp giá bằng `SelectElement`, 3 loại JavaScript Alert/Confirm/Prompt, `iframe`, chụp ảnh tự động khi test Failed, và chẩn đoán flaky test cùng AI).
 - **Lab 4:** Refactor toàn bộ test Lab 2–3 sang Page Object Model (`Pages/` với `BasePage`, `LoginPage`, `InventoryPage`, `TheInternetPage` và `Tests/`), giữ nguyên hành vi (12/12 PASS trước & sau), áp dụng chaining `DangNhap(...).SapXep("lohi").LayDanhSachGia()` với `Is.Ordered`, và thẩm định kết quả refactor từ AI.
 - **Lab 5:** Tách tầng cấu hình (`Config/`), `DriverFactory` đa trình duyệt (`Chrome`, `Firefox`, `Edge`), `BaseTest` & `ScreenshotHelper`, Data-Driven Testing bằng `Data/users.json` + `[TestCaseSource]`, và thẩm định dữ liệu AI sinh ([docs/lab5.md](docs/lab5.md)).
+- **Lab 6:** Phân nhóm `[Category]` (`Smoke`, `Login`, `Inventory`, `Lab`, `Slow`), ghi log vòng đời qua `Utilities/Log.cs` trong `BaseTest`, xuất báo cáo `.trx` → HTML (`trxlog2html`) kèm bộ báo cáo HTML/Excel/PDF trong `Utilities/`, chạy song song theo Fixture (`LevelOfParallelism(4)`), và thẩm định ca test ô Password từ AI ([docs/lab6.md](docs/lab6.md)).
 
 ## Lab 3 — Xử lý các tình huống phức tạp
 
@@ -271,3 +272,9 @@ public void MoTrangChu_HienThiTieuDeSwagLabs()
 - Minh chứng chạy Chrome (`16/16 PASS`): [browser-chrome.png](screenshots/lab5/browser-chrome.png).
 - Minh chứng hội thoại AI Phần E: [part-e-ai.png](screenshots/lab5/part-e-ai.png).
 - **Tóm tắt thẩm định Phần E (10 bộ JSON từ AI):** Loại bỏ/không dùng trực tiếp bộ #2 (`performance_glitch_user` bị timeout `3s` của `DaHienThi()` làm rớt giả dù `ThanhCong: true`) và bộ #8 (`""`/`""` kiểm trùng nhánh `"Username is required"` với bộ #6, dễ trùng tên ca test nếu thiếu chỉ số `i:00`, đồng thời bổ sung ca biên ký tự đặc biệt và mật khẩu 256 ký tự vào `Data/users.json`).
+
+## Lab 6 — Chạy chọn lọc, Ghi log, Báo cáo & Chạy song song
+- Chi tiết kết quả lọc `[Category]`, trích xuất log thực tế (PASS & FAIL), hướng dẫn xuất báo cáo `.trx` + HTML/Excel/PDF, bảng so sánh tuần tự vs song song và toàn bộ Phần E xem tại [docs/lab6.md](docs/lab6.md).
+- **Chạy song song & Thread-safety:** `ParallelScope.Fixtures` + `LevelOfParallelism(4)` trong `Tests/AssemblyInfo.cs` rút tổng thời gian chạy 16 test từ **`~82.04s`** (tuần tự, 1 luồng) xuống **`47.31s`** (song song 4 luồng, nhanh hơn ~42%, `16/16 PASS`). An toàn đa luồng nhờ `Driver`/`Config`/`LoginPage` là instance field riêng cho từng fixture trong `BaseTest` (không có `static IWebDriver`), cấu hình/dữ liệu JSON chỉ đọc, và `TestReportCollector` dùng `ConcurrentBag` + khóa `ExportLock`.
+- Minh chứng hội thoại AI Phần E: [part-e-ai.png](screenshots/lab6/part-e-ai.png).
+- **Tóm tắt thẩm định Phần E (12 ca `PW01`–`PW12` từ AI):** Loại `PW11` (SQL injection không phù hợp vì SauceDemo xác thực tĩnh phía client, chỉ lặp nhánh sai mật khẩu), loại nhóm trùng lớp tương đương `PW07`/`PW08`/`PW09` (không có quy tắc độ dài mật khẩu), và chỉ ra thiếu sót của AI khi bỏ quên `Assert.That(inventory.DaHienThi(), Is.False)` trên các ca lỗi `PW02`–`PW12`.
