@@ -11,6 +11,9 @@ public class InventoryPage : BasePage
     private readonly By inventoryItems = By.CssSelector("[data-test='inventory-item']");
     private readonly By itemName = By.CssSelector("[data-test='inventory-item-name']");
     private readonly By itemPrice = By.CssSelector("[data-test='inventory-item-price']");
+    private readonly By itemButton = By.TagName("button");
+    private readonly By cartLink = By.CssSelector("[data-test='shopping-cart-link']");
+    private readonly By cartBadge = By.CssSelector("[data-test='shopping-cart-badge']");
 
     public InventoryPage(IWebDriver driver, int timeoutSeconds = 30) : base(driver, timeoutSeconds)
     {
@@ -51,4 +54,35 @@ public class InventoryPage : BasePage
     public IReadOnlyList<decimal> LayDanhSachGia() => LayDanhSachSanPham()
         .Select(p => decimal.Parse(p.Gia.TrimStart('$'), CultureInfo.InvariantCulture))
         .ToArray();
+
+    public InventoryPage ThemVaoGio(string tenSanPham)
+    {
+        Tim(title);
+        var card = Wait.Until(d =>
+        {
+            try
+            {
+                return d.FindElements(inventoryItems)
+                    .FirstOrDefault(e => e.FindElement(itemName).Text == tenSanPham);
+            }
+            catch (NoSuchElementException) { return null; }
+            catch (StaleElementReferenceException) { return null; }
+        })!;
+
+        card.FindElement(itemButton).Click();
+        return this;
+    }
+
+    public int LaySoLuongBadge()
+    {
+        Tim(cartLink);
+        var badges = Driver.FindElements(cartBadge);
+        return badges.Count == 0 ? 0 : int.Parse(badges[0].Text, CultureInfo.InvariantCulture);
+    }
+
+    public CartPage MoGioHang()
+    {
+        Tim(cartLink).Click();
+        return new CartPage(Driver, TimeoutSeconds);
+    }
 }
