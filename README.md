@@ -21,6 +21,7 @@ dotnet test SauceDemo.Tests
 - **Lab 4:** Refactor toàn bộ test Lab 2–3 sang Page Object Model (`Pages/` với `BasePage`, `LoginPage`, `InventoryPage`, `TheInternetPage` và `Tests/`), giữ nguyên hành vi (12/12 PASS trước & sau), áp dụng chaining `DangNhap(...).SapXep("lohi").LayDanhSachGia()` với `Is.Ordered`, và thẩm định kết quả refactor từ AI.
 - **Lab 5:** Tách tầng cấu hình (`Config/`), `DriverFactory` đa trình duyệt (`Chrome`, `Firefox`, `Edge`), `BaseTest` & `ScreenshotHelper`, Data-Driven Testing bằng `Data/users.json` + `[TestCaseSource]`, và thẩm định dữ liệu AI sinh ([docs/lab5.md](docs/lab5.md)).
 - **Lab 6:** Phân nhóm `[Category]` (`Smoke`, `Login`, `Inventory`, `Lab`, `Slow`), ghi log vòng đời qua `Utilities/Log.cs` trong `BaseTest`, xuất báo cáo `.trx` → HTML (`trxlog2html`) kèm bộ báo cáo HTML/Excel/PDF trong `Utilities/`, chạy song song theo Fixture (`LevelOfParallelism(4)`), và thẩm định ca test ô Password từ AI ([docs/lab6.md](docs/lab6.md)).
+- **Lab 7:** Khai thác AI chuyên sâu cho tính năng Giỏ hàng & Thanh toán (`CartPage`, `CheckoutPage`, `CartAndCheckoutTests`) — prompt 4 thành phần (Phần A), bảng lọc `GIỮ/BỎ/SỬA` loại 4 ca không phù hợp (Phần B), sinh code theo mẫu + checklist 6 điểm (Phần C), debug stack trace có che dữ liệu nhạy cảm (Phần D), và bắt 4 lỗi/thiếu sót thật của AI (Phần E) ([docs/lab7.md](docs/lab7.md)).
 
 ## Lab 3 — Xử lý các tình huống phức tạp
 
@@ -278,3 +279,9 @@ public void MoTrangChu_HienThiTieuDeSwagLabs()
 - **Chạy song song & Thread-safety:** `ParallelScope.Fixtures` + `LevelOfParallelism(4)` trong `Tests/AssemblyInfo.cs` rút tổng thời gian chạy 16 test từ **`~82.04s`** (tuần tự, 1 luồng) xuống **`47.31s`** (song song 4 luồng, nhanh hơn ~42%, `16/16 PASS`). An toàn đa luồng nhờ `Driver`/`Config`/`LoginPage` là instance field riêng cho từng fixture trong `BaseTest` (không có `static IWebDriver`), cấu hình/dữ liệu JSON chỉ đọc, và `TestReportCollector` dùng `ConcurrentBag` + khóa `ExportLock`.
 - Minh chứng hội thoại AI Phần E: [part-e-ai.png](screenshots/lab6/part-e-ai.png).
 - **Tóm tắt thẩm định Phần E (12 ca `PW01`–`PW12` từ AI):** Loại `PW11` (SQL injection không phù hợp vì SauceDemo xác thực tĩnh phía client, chỉ lặp nhánh sai mật khẩu), loại nhóm trùng lớp tương đương `PW07`/`PW08`/`PW09` (không có quy tắc độ dài mật khẩu), và chỉ ra thiếu sót của AI khi bỏ quên `Assert.That(inventory.DaHienThi(), Is.False)` trên các ca lỗi `PW02`–`PW12`.
+
+## Lab 7 — Khai thác AI chuyên sâu trong quy trình kiểm thử
+- Chi tiết nguyên văn prompt, bảng đầu ra AI, bảng phân loại `GIỮ / BỎ / SỬA` (Phần B), checklist thẩm định 6 điểm (Phần C), quy trình debug có che dữ liệu nhạy cảm (Phần D) và phân tích 4 lỗi/thiếu sót thật của AI (Phần E) xem tại [docs/lab7.md](docs/lab7.md).
+- Minh chứng hội thoại AI: [part-a-ai.png](screenshots/lab7/part-a-ai.png), [part-c-ai.png](screenshots/lab7/part-c-ai.png), [part-d-ai.png](screenshots/lab7/part-d-ai.png).
+- Minh chứng Debug Phần D (trước & sau khi sửa): [part-d-before-fail.png](screenshots/lab7/part-d-before-fail.png), [part-d-after-pass.png](screenshots/lab7/part-d-after-pass.png).
+- **Kết quả kiểm chứng sau hoàn thiện Lab 7:** `dotnet build` (`0` cảnh báo, `0` lỗi), `CartAndCheckoutTests` **7/7 PASS** (`22s`), toàn bộ suite song song **23/23 PASS** (`1m 7s`).
